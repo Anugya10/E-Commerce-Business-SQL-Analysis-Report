@@ -112,12 +112,3 @@ ORDER BY FirstPurchaseMonth;
 3. Run `Business_Questions.sql`.
 
 ---
-
-## 📁 Repository
-
-```
-├── data/
-│   └── e-commerce-company.xlsx   (4 sheets: customers, products, orders, orderdetails)
-├── Business_Questions.sql
-└── README.md
-```
