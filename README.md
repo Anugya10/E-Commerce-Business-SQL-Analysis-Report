@@ -1,306 +1,123 @@
-# 🛒 E-Commerce Sales Analysis using SQL
+# 🛒 E-Commerce Sales Analysis in SQL (MySQL)
 
-## 📌 Overview
+> **10 business questions answered with SQL on a year of orders from an Indian electronics store. The headline: sales are strong, but new-customer growth fell from 18 a month to 1.**
 
-This project focuses on analyzing an e-commerce dataset using SQL to solve real-world business problems. The objective is to transform raw transactional data into meaningful business insights that support strategic decision-making across customer analytics, sales performance, product analysis, and inventory management.
-
-The analysis explores customer purchasing behavior, product performance, sales trends, customer acquisition, and inventory optimization using advanced SQL concepts such as Common Table Expressions (CTEs), Window Functions, Aggregate Functions, Joins, Date Functions, and Conditional Filtering.
+**Tools:** MySQL 8 · **Skills:** joins, CTEs, window functions (`LAG`, `DENSE_RANK`), date bucketing, data quality checks
 
 ---
 
-## 🎯 Business Objectives
+## 📌 Key results at a glance
 
-The project aims to answer key business questions related to:
-
-- Customer distribution across different markets
-- Customer purchasing behavior and order frequency
-- Product performance and revenue contribution
-- Product category popularity
-- Month-over-month sales growth
-- Average order value trends
-- Fast-moving inventory identification
-- Low-performing product analysis
-- Customer acquisition trends
-- Peak sales period identification
+| Metric | Result |
+|---|---|
+| Revenue (Mar 2023 – Feb 2024) | **₹1.98 Cr** from **200 orders** (average order **₹98,915**) |
+| Biggest markets | **Delhi, Chennai, Jaipur** hold **42%** of customers |
+| Repeat buyers | **69%** of buyers ordered more than once |
+| Never ordered | **16 of 100** registered customers have no orders |
+| Top product | **Laptop 15" Pro** brings in **38%** of revenue |
+| Best month | **Sep 2023**, ₹29.3 L |
+| ⚠️ Biggest risk | New customers fell from **18 in Apr 2023** to **1–4 a month** from Oct 2023 |
 
 ---
 
-## 🛠 SQL Concepts Used
+## 🎯 Business problem
 
-- Aggregate Functions (`COUNT()`, `SUM()`, `AVG()`)
-- `GROUP BY`
-- `HAVING`
-- `INNER JOIN`
-- `CROSS JOIN`
-- Common Table Expressions (CTEs)
-- Window Functions (`LAG()`)
-- Date Functions (`DATE_FORMAT()`)
-- `DISTINCT`
-- `ORDER BY`
-- `LIMIT`
+An online electronics retailer wants to know:
+1. **Who** its customers are and where they are.
+2. **How often** they come back.
+3. **Which products and categories** drive revenue and reach.
+4. **When** sales peak, and whether growth is steady.
+
+The goal is to turn raw order data into decisions on marketing spend, stock planning and retention.
 
 ---
 
 ## 🗂 Dataset
 
-The project consists of four relational tables:
+Four related tables, 12 months of orders (6 Mar 2023 – 24 Feb 2024).
 
-### Customers
-Contains customer information including customer ID and location.
+| Table | Rows | Key columns | Grain |
+|---|---|---|---|
+| `Customers` | 100 | `customer_id`, `name`, `location` | one row per customer (10 cities) |
+| `Products` | 8 | `product_id`, `name`, `category`, `price` | one row per product (3 categories) |
+| `Orders` | 200 | `order_id`, `customer_id`, `order_date`, `total_amount` | one row per order |
+| `OrderDetails` | 519 | `order_id`, `product_id`, `quantity`, `price_per_unit` | one row per line in an order |
 
-### Products
-Contains product information including product name, category, and price.
+```
+Customers 1 ──< Orders 1 ──< OrderDetails >── 1 Products
+```
 
-### Orders
-Contains order-level information including customer, order date, and total order amount.
+### Data quality checks (before any analysis)
 
-### OrderDetails
-Contains product-level details for every order, including quantity and price per unit.
-
----
-
-# 📈 Business Questions Solved
-
-## 1️⃣ Top 3 Cities with the Highest Number of Customers
-
-### 🎯 Business Objective
-
-Identify the company's strongest customer markets to support marketing investments and logistics planning.
-
-### 🛠 SQL Concepts Used
-
-- **COUNT()** – Counts the number of customers in each city.
-- **GROUP BY** – Groups customers based on their location.
-- **ORDER BY** – Sorts cities from highest to lowest customer count.
-- **LIMIT** – Returns only the top three cities.
-
-### 🔍 Business Finding
-
-The top three cities account for the largest concentration of customers, indicating these locations are the company's strongest markets with the highest customer presence.
-
-### 💡 Business Recommendation
-
-Increase marketing investment and strengthen logistics operations in these cities while identifying strategies to grow the customer base in lower-performing regions.
+| Check | Result |
+|---|---|
+| Orders without lines, lines without orders | 0 and 0 |
+| `total_amount` = sum of its lines | ✅ all 200 orders match |
+| `price_per_unit` = product list price | ✅ all 519 lines match |
+| Orders pointing to a missing customer | 0 |
+| Same product on two lines of one order | 60 orders, so product counts use distinct orders, not lines |
+| Partial months | Mar 2023 starts on the 6th, Feb 2024 ends on the 24th, so Feb's −75% is partly a short month |
 
 ---
 
-## 2️⃣ Customer Order Frequency Analysis
+## 📈 Business questions and findings
 
-### 🎯 Business Objective
+| # | Question | SQL pattern | Finding |
+|---|---|---|---|
+| 1 | Top 3 cities by customers | `GROUP BY` + `ORDER BY` + `LIMIT` | Delhi 16, Chennai 15, Jaipur 11 (42% of customers) |
+| 2 | Customers by number of orders | CTE → aggregate of an aggregate | 26 ordered once, 26 twice, 18 three times; 32 (38%) ordered 3+ times |
+| 3 | Products averaging exactly 2 units per order | `HAVING AVG()` filter | Smartphone (₹16.2 L) and Wireless Earbuds (₹3.9 L) |
+| 4 | Unique customers per category | 3-table join + `COUNT(DISTINCT)` | Electronics 79, Wearable Tech 61, Photography 45 (of 84 buyers) |
+| 5 | Month-on-month % change in sales | CTE + `LAG()` | Very uneven: +147% in Jul, +141% in Dec, −49% in Oct |
+| 6 | Month-on-month change in average order value | CTE + `LAG()` | Biggest jump in Dec 2023: +₹36,179 to ₹1.32 L |
+| 7 | Fastest-selling products | `COUNT(DISTINCT order_id)` + `LIMIT 5` | Digital SLR Camera is in the most orders (63), then Headphones (61) |
+| 8 | Products bought by < 40% of customers | two CTEs + `LEFT JOIN` + `CROSS JOIN` | Smartphone (36%) and Wireless Earbuds (38%) |
+| 9 | New customers per month | `MIN(order_date)` first purchase + `LAG()` | 59 of 84 buyers were won in the first 5 months; only 11 since Oct |
+| 10 | Top 3 sales months | date bucketing + `ORDER BY` + `LIMIT` | Sep ₹29.3 L, Dec ₹27.7 L, Jul ₹25.7 L |
 
-Analyze customer purchasing behavior by identifying how frequently customers place orders.
+All queries are in [`Business_Questions.sql`](Business_Questions.sql).
 
-### 🛠 SQL Concepts Used
+### Example: new customers per month (Q9)
 
-- **CTE** – Calculates the total number of orders placed by each customer before grouping them into purchase frequency categories.
-- **COUNT()** – Counts the number of orders for each customer and later counts customers within each order frequency.
-- **GROUP BY** – Groups data by customer and then by order count.
-- **ORDER BY** – Displays purchase frequency in ascending order.
-
-### 🔍 Business Finding
-
-Most customers place only a small number of orders, while a relatively smaller segment consists of repeat customers who contribute significantly to overall sales.
-
-### 💡 Business Recommendation
-
-Implement loyalty programs, personalized offers, and customer retention campaigns to encourage one-time buyers to become repeat customers.
-
----
-
-## 3️⃣ Premium Products with High Revenue
-
-### 🎯 Business Objective
-
-Identify products that generate high revenue despite customers purchasing only a small quantity per order.
-
-### 🛠 SQL Concepts Used
-
-- **AVG()** – Calculates the average quantity purchased per order.
-- **SUM()** – Calculates total revenue generated by each product.
-- **GROUP BY** – Aggregates sales for each product.
-- **HAVING** – Filters products with an average purchase quantity of exactly two.
-- **ORDER BY** – Ranks products based on revenue.
-
-### 🔍 Business Finding
-
-Certain products generate high revenue despite having an average purchase quantity of only two units per order, suggesting customers are willing to pay premium prices for these products.
-
-### 💡 Business Recommendation
-
-Promote these premium products through targeted marketing campaigns, premium branding, and personalized recommendations to maximize profitability.
+```sql
+WITH FirstPurchase AS (
+    SELECT customer_id, MIN(order_date) AS first_purchase
+    FROM Orders
+    GROUP BY customer_id
+)
+SELECT DATE_FORMAT(first_purchase, '%Y-%m') AS FirstPurchaseMonth,
+       COUNT(*)                             AS TotalNewCustomers
+FROM FirstPurchase
+GROUP BY FirstPurchaseMonth
+ORDER BY FirstPurchaseMonth;
+```
+*Why:* a customer is "new" only in the month of their **first** order, so I find that date per customer first, then count by month.
 
 ---
 
-## 4️⃣ Unique Customers by Product Category
+## 💡 Recommendations
 
-### 🎯 Business Objective
-
-Determine which product categories attract the widest customer base.
-
-### 🛠 SQL Concepts Used
-
-- **INNER JOIN** – Combines Products, Orders, and OrderDetails tables.
-- **COUNT(DISTINCT)** – Counts unique customers purchasing from each category.
-- **GROUP BY** – Aggregates results by category.
-- **ORDER BY** – Ranks categories based on customer count.
-
-### 🔍 Business Finding
-
-Some product categories attract significantly more unique customers than others, indicating stronger market demand.
-
-### 💡 Business Recommendation
-
-Continue investing in high-performing categories while improving product assortment and promotional strategies for weaker categories.
+1. **Fix customer acquisition first.** New customers dropped from 18 in April to 1–4 a month after September. Revenue holds up only because existing customers keep buying, and that won't last. Find out what changed (ad spend, channel, pricing) after the summer.
+2. **Activate the 16 sign-ups who never ordered.** A first-order offer is cheaper than winning a new visitor.
+3. **Protect the laptop line.** One product brings in 38% of revenue, so keep it in stock and watch its price closely.
+4. **Plan stock and staff for Jul, Sep and Dec.** These three months bring in 42% of the year's sales.
+5. **Look at why Smartphones and Earbuds reach fewer customers.** Earbuds are the lowest-revenue product (₹3.9 L), so they may suit bundling with phones better than solo promotion.
 
 ---
 
-## 5️⃣ Month-over-Month Sales Growth
+## ▶️ How to run
 
-### 🎯 Business Objective
-
-Measure monthly sales growth to identify business expansion and declining periods.
-
-### 🛠 SQL Concepts Used
-
-- **CTE** – Stores monthly sales before calculating growth.
-- **SUM()** – Calculates monthly revenue.
-- **DATE_FORMAT()** – Groups transactions by month.
-- **LAG()** – Retrieves the previous month's sales for comparison.
-- **ROUND()** – Formats the percentage growth.
-
-### 🔍 Business Finding
-
-Sales growth fluctuates across months, revealing periods of strong business expansion as well as months where revenue declines.
-
-### 💡 Business Recommendation
-
-Analyze factors driving both high-growth and low-growth months to improve future promotional campaigns and seasonal planning.
+1. Create a database in MySQL 8: `CREATE DATABASE ecommerce;`
+2. Import the four sheets as tables (MySQL Workbench → *Table Data Import Wizard*), named `Customers`, `Products`, `Orders`, `OrderDetails`.
+3. Run `Business_Questions.sql`.
 
 ---
 
-## 6️⃣ Month-over-Month Average Order Value
+## 📁 Repository
 
-### 🎯 Business Objective
-
-Track changes in customer spending behavior over time.
-
-### 🛠 SQL Concepts Used
-
-- **CTE** – Stores monthly average order values.
-- **AVG()** – Calculates average order value.
-- **DATE_FORMAT()** – Groups data by month.
-- **LAG()** – Compares average order value with the previous month.
-- **ROUND()** – Formats calculated values.
-- **ORDER BY** – Sorts months based on value change.
-
-### 🔍 Business Finding
-
-Average order value varies throughout the year, suggesting customer purchasing behavior changes due to promotions, pricing strategies, or seasonal demand.
-
-### 💡 Business Recommendation
-
-Replicate pricing and promotional strategies used during months with higher average order values to increase customer spending.
-
----
-
-## 7️⃣ Fastest Selling Products
-
-### 🎯 Business Objective
-
-Identify products with the highest sales frequency to improve inventory planning.
-
-### 🛠 SQL Concepts Used
-
-- **COUNT()** – Counts the number of times each product was sold.
-- **GROUP BY** – Aggregates transactions by product.
-- **ORDER BY** – Ranks products by sales frequency.
-- **LIMIT** – Returns the top five products.
-
-### 🔍 Business Finding
-
-A small group of products experiences significantly higher sales frequency, making them the fastest-moving inventory items.
-
-### 💡 Business Recommendation
-
-Maintain higher inventory levels for these products and prioritize procurement planning to minimize stock-out risks.
-
----
-
-## 8️⃣ Products Purchased by Less Than 40% of Customers
-
-### 🎯 Business Objective
-
-Identify products with low customer adoption to improve inventory utilization.
-
-### 🛠 SQL Concepts Used
-
-- **CTE** – Separately calculates total customers and product-level customer counts.
-- **COUNT(DISTINCT)** – Counts unique customers purchasing each product.
-- **INNER JOIN** – Connects product, order, and sales information.
-- **CROSS JOIN** – Makes total customer count available for comparison.
-- **WHERE** – Filters products purchased by fewer than 40% of customers.
-
-### 🔍 Business Finding
-
-Several products have low customer adoption despite being available in inventory, indicating limited customer interest or insufficient product visibility.
-
-### 💡 Business Recommendation
-
-Improve product visibility through targeted promotions and personalized recommendations, or reduce inventory for consistently underperforming products.
-
----
-
-## 9️⃣ Monthly Customer Acquisition
-
-### 🎯 Business Objective
-
-Evaluate customer acquisition trends to understand business growth and marketing effectiveness.
-
-### 🛠 SQL Concepts Used
-
-- **CTE** – Determines each customer's first purchase date.
-- **MIN()** – Identifies the earliest purchase.
-- **DATE_FORMAT()** – Groups customer acquisitions by month.
-- **COUNT()** – Counts new customers.
-- **GROUP BY** – Aggregates monthly customer acquisition.
-- **ORDER BY** – Displays acquisition trends chronologically.
-
-### 🔍 Business Finding
-
-The number of new customers acquired varies across months, highlighting seasonal trends and varying marketing effectiveness.
-
-### 💡 Business Recommendation
-
-Study acquisition channels used during high-performing months and replicate successful campaigns to sustain customer growth.
-
----
-
-## 🔟 Top Sales Months
-
-### 🎯 Business Objective
-
-Identify peak sales periods to improve inventory planning and resource allocation.
-
-### 🛠 SQL Concepts Used
-
-- **SUM()** – Calculates total monthly revenue.
-- **DATE_FORMAT()** – Groups sales by month.
-- **GROUP BY** – Aggregates monthly sales.
-- **ORDER BY** – Ranks months by total sales.
-- **LIMIT** – Returns the top three months.
-
-### 🔍 Business Finding
-
-A few months consistently generate the highest sales volume, indicating strong seasonal demand.
-
-### 💡 Business Recommendation
-
-Prepare inventory, staffing, logistics, and marketing campaigns in advance for these peak sales periods to maximize revenue and avoid stock shortages.
-
----
-
-# 🚀 Conclusion
-
-This project demonstrates how SQL can be leveraged to clean, transform, and analyze e-commerce data to solve real-world business problems. By applying advanced SQL techniques such as CTEs, Window Functions, Aggregate Functions, Joins, and Date Functions, the project delivers actionable insights into customer behavior, sales performance, product demand, and business growth.
-
-The analysis provides practical business recommendations that can support data-driven decision-making and showcases the analytical skills required for Data Analyst, Business Intelligence, and SQL Developer roles.
+```
+├── data/
+│   └── e-commerce-company.xlsx   (4 sheets: customers, products, orders, orderdetails)
+├── Business_Questions.sql
+└── README.md
+```
